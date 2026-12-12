@@ -248,11 +248,25 @@ DEST="$(docker inspect "$CADDY_CT" --format '{{range .Mounts}}{{if eq .Source "'
 [ -n "$DEST" ] || { D="$(docker inspect "$CADDY_CT" --format '{{range .Mounts}}{{if eq .Source "'"$CADDY_DIR"'"}}{{.Destination}}{{end}}{{end}}')"; if [ -n "$D" ]; then DEST="$D/Caddyfile"; fi; }
 [ -n "$DEST" ] || DEST="/etc/caddy/Caddyfile"
 if docker exec "$CADDY_CT" caddy validate --config "$DEST" >/dev/null 2>&1; then
-  docker exec "$CADDY_CT" caddy reload --config "$DEST" && echo "Caddy recargado"
+  if docker exec "$CADDY_CT" caddy reload --config "$DEST" >/dev/null 2>&1; then
+    echo "Caddy recargado"
+  else
+    echo "Recarga no disponible (API de administracion desactivada): reinicio $CADDY_CT"
+    docker restart "$CADDY_CT" >/dev/null
+    sleep 10
+    if ! docker ps --filter "name=^${CADDY_CT}$" --filter status=running --format '{{.Names}}' | grep -q .; then
+      echo "Caddy no arranca: restauro la copia y lo reinicio"
+      LAST="$(ls -t "$CF".bak-* 2>/dev/null | head -1 || true)"
+      if [ -n "$LAST" ]; then cp "$LAST" "$CF"; fi
+      docker restart "$CADDY_CT" >/dev/null || true
+      exit 1
+    fi
+    echo "Caddy reiniciado"
+  fi
 else
   echo "Caddyfile no valido: restauro la copia"
   LAST="$(ls -t "$CF".bak-* | head -1)"; cp "$LAST" "$CF"; exit 1
 fi
-sleep 5
+sleep 15
 echo "Prueba publica:"; curl -s -o /dev/null -w 'HTTP %{http_code} (404 es lo correcto)\n' "https://$DOMAIN/x/mcp" || echo "aun sin certificado (el DNS puede tardar)"
 say "LISTO"
