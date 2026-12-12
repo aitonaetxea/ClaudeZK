@@ -4,7 +4,7 @@
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "Ejecuta con sudo"; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
-DOMAIN="mdm.salasauxiliaresjw.com"
+DOMAIN="vps.salasauxiliaresjw.com"
 PORT="8765"
 CADDY_CT="portico-demo"
 CADDY_DIR="/opt/portico-demo"
